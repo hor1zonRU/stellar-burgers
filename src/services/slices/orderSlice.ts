@@ -2,6 +2,8 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 import { getOrderByNumberApi, getOrdersApi, orderBurgerApi } from '@utils/burger-api';
 
+import { logoutUser } from './userSlice';
+
 import type { SerializedError } from '@reduxjs/toolkit';
 import type { TOrder } from '@utils/types';
 
@@ -28,7 +30,9 @@ export const fetchOrderByNumber = createAsyncThunk(
 
 type TOrderState = {
   orders: TOrder[];
+  userOrdersRequestId: string | null;
   currentOrder: TOrder | null;
+  currentOrderRequestId: string | null;
   orderModalData: TOrder | null;
   orderRequest: boolean;
   isLoading: boolean;
@@ -37,7 +41,9 @@ type TOrderState = {
 
 const initialState: TOrderState = {
   orders: [],
+  userOrdersRequestId: null,
   currentOrder: null,
+  currentOrderRequestId: null,
   orderModalData: null,
   orderRequest: false,
   isLoading: false,
@@ -74,30 +80,58 @@ export const orderSlice = createSlice({
         state.orderRequest = false;
         state.error = action.error;
       })
-      .addCase(fetchUserOrders.pending, (state) => {
+      .addCase(fetchUserOrders.pending, (state, action) => {
         state.isLoading = true;
+        state.userOrdersRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(fetchUserOrders.fulfilled, (state, action) => {
+        if (state.userOrdersRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
         state.orders = action.payload;
+        state.userOrdersRequestId = null;
       })
       .addCase(fetchUserOrders.rejected, (state, action) => {
+        if (state.userOrdersRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.userOrdersRequestId = null;
         state.error = action.error;
       })
-      .addCase(fetchOrderByNumber.pending, (state) => {
+      .addCase(fetchOrderByNumber.pending, (state, action) => {
         state.isLoading = true;
         state.currentOrder = null;
+        state.currentOrderRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(fetchOrderByNumber.fulfilled, (state, action) => {
+        if (state.currentOrderRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
         state.currentOrder = action.payload;
+        state.currentOrderRequestId = null;
       })
       .addCase(fetchOrderByNumber.rejected, (state, action) => {
+        if (state.currentOrderRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.currentOrderRequestId = null;
         state.error = action.error;
+      })
+      .addCase(logoutUser.fulfilled, (state) => {
+        state.orders = [];
+        state.userOrdersRequestId = null;
+        state.currentOrder = null;
+        state.currentOrderRequestId = null;
+        state.orderModalData = null;
+        state.orderRequest = false;
+        state.isLoading = false;
+        state.error = null;
       });
   },
 });

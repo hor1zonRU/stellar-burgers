@@ -1,11 +1,6 @@
-import {
-  fetchIngredients,
-  selectIngredients,
-  selectIngredientsError,
-  selectIngredientsLoading,
-} from '@/services/slices/ingredientsSlice';
+import { fetchIngredients } from '@/services/slices/ingredientsSlice';
 import { checkUserAuth } from '@/services/slices/userSlice';
-import { useDispatch, useSelector } from '@/services/store';
+import { useDispatch } from '@/services/store';
 import { AppHeader, IngredientDetails, Modal, OrderInfo } from '@components';
 import {
   ConstructorPage,
@@ -18,19 +13,17 @@ import {
   Register,
   ResetPassword,
 } from '@pages';
-import { Preloader } from '@ui';
 import { useEffect } from 'react';
 import {
   Routes,
   Route,
   useNavigate,
   useLocation,
+  useParams,
   type Location,
 } from 'react-router-dom';
 
 import { ProtectedRoute } from '../../components/protected-route/protected-route';
-
-import type { AppContentProps } from './type';
 
 import '../../index.css';
 
@@ -38,9 +31,6 @@ import styles from './app.module.css';
 
 const App = (): React.JSX.Element => {
   const dispatch = useDispatch();
-  const ingredients = useSelector(selectIngredients);
-  const isIngredientsLoading = useSelector(selectIngredientsLoading);
-  const ingredientsError = useSelector(selectIngredientsError);
 
   useEffect(() => {
     void dispatch(fetchIngredients());
@@ -50,44 +40,22 @@ const App = (): React.JSX.Element => {
   return (
     <div className={styles.app}>
       <AppHeader />
-      <AppContent
-        ingredients={ingredients}
-        isLoading={isIngredientsLoading}
-        error={ingredientsError}
-      />
+      <RouteComponent />
     </div>
   );
 };
 
 export default App;
 
-/* Маршруты показываются только когда ингредиенты загружены: без них не
-   отрисовать ни конструктор, ни состав заказа. */
-const AppContent = ({
-  ingredients,
-  isLoading,
-  error,
-}: AppContentProps): React.JSX.Element => {
-  if (isLoading) {
-    return <Preloader />;
-  }
+const OrderModal = ({ onClose }: { onClose: () => void }): React.JSX.Element => {
+  const { number } = useParams<{ number: string }>();
+  const title = number ? `#${number.padStart(6, '0')}` : 'Информация по заказу';
 
-  if (error) {
-    return (
-      <p className={`${styles.message} text text_type_main-medium`}>
-        Не удалось загрузить ингредиенты
-        {error.message ? `: ${error.message}` : '.'}
-      </p>
-    );
-  }
-
-  if (!ingredients.length) {
-    return (
-      <p className={`${styles.message} text text_type_main-medium`}>Нет ингредиентов</p>
-    );
-  }
-
-  return <RouteComponent />;
+  return (
+    <Modal title={title} onClose={onClose}>
+      <OrderInfo />
+    </Modal>
+  );
 };
 
 const RouteComponent = (): React.JSX.Element => {
@@ -170,11 +138,7 @@ const RouteComponent = (): React.JSX.Element => {
         <Routes>
           <Route
             path="/feed/:number"
-            element={
-              <Modal title="Информация по заказу" onClose={handleCloseModal}>
-                <OrderInfo />
-              </Modal>
-            }
+            element={<OrderModal onClose={handleCloseModal} />}
           />
           <Route
             path="/ingredients/:id"
@@ -188,9 +152,7 @@ const RouteComponent = (): React.JSX.Element => {
             path="/profile/orders/:number"
             element={
               <ProtectedRoute>
-                <Modal title="Информация по заказу" onClose={handleCloseModal}>
-                  <OrderInfo />
-                </Modal>
+                <OrderModal onClose={handleCloseModal} />
               </ProtectedRoute>
             }
           />

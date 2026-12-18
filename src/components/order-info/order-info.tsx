@@ -1,24 +1,44 @@
-import { selectIngredients } from '@/services/slices/ingredientsSlice';
-import { fetchOrderByNumber, selectCurrentOrder } from '@/services/slices/orderSlice';
+import {
+  selectIngredients,
+  selectIngredientsLoading,
+} from '@/services/slices/ingredientsSlice';
+import {
+  fetchOrderByNumber,
+  selectCurrentOrder,
+  selectOrdersError,
+  selectOrdersLoading,
+} from '@/services/slices/orderSlice';
 import { useDispatch, useSelector } from '@/services/store';
+import { Button } from '@krgaa/react-developer-burger-ui-components';
 import { Preloader, OrderInfoUI } from '@ui';
-import { useMemo, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
+import { useLocation, useParams, type Location } from 'react-router-dom';
 
 import type { TIngredient } from '@utils-types';
 
 export const OrderInfo = (): React.JSX.Element => {
-  /** TODO: взять переменные orderData и ingredients из стора */
   const { number } = useParams<{ number: string }>();
+  const orderNumber = Number(number);
+  const location = useLocation();
+  const state = location.state as { background?: Location } | null;
+  const isModal = Boolean(state?.background);
+
   const dispatch = useDispatch();
-  const orderData = useSelector(selectCurrentOrder);
+  const currentOrder = useSelector(selectCurrentOrder);
+  const isOrderLoading = useSelector(selectOrdersLoading);
+  const orderError = useSelector(selectOrdersError);
   const ingredients = useSelector(selectIngredients);
+  const isIngredientsLoading = useSelector(selectIngredientsLoading);
+
+  const isValidNumber = !Number.isNaN(orderNumber) && orderNumber > 0;
+  const orderData =
+    currentOrder && currentOrder.number === orderNumber ? currentOrder : null;
 
   useEffect(() => {
-    if (number) {
-      void dispatch(fetchOrderByNumber(Number(number)));
+    if (isValidNumber) {
+      void dispatch(fetchOrderByNumber(orderNumber));
     }
-  }, [dispatch, number]);
+  }, [dispatch, isValidNumber, orderNumber]);
 
   /* Готовим данные для отображения */
   const orderInfo = useMemo(() => {
@@ -60,9 +80,52 @@ export const OrderInfo = (): React.JSX.Element => {
     };
   }, [orderData, ingredients]);
 
-  if (!orderInfo) {
+  if (isOrderLoading || isIngredientsLoading) {
     return <Preloader />;
   }
 
-  return <OrderInfoUI orderInfo={orderInfo} />;
+  if (orderError) {
+    return (
+      <div className="pt-10" style={{ textAlign: 'center' }}>
+        <p className="text text_type_main-medium pb-4">
+          Не удалось загрузить информацию о заказе
+          {orderError.message ? `: ${orderError.message}` : '.'}
+        </p>
+        {isValidNumber && (
+          <Button
+            type="primary"
+            htmlType="button"
+            size="medium"
+            onClick={() => {
+              void dispatch(fetchOrderByNumber(orderNumber));
+            }}
+          >
+            Повторить попытку
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  if (!orderInfo) {
+    return (
+      <p className="text text_type_main-medium pt-10" style={{ textAlign: 'center' }}>
+        Заказ не найден
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {!isModal && (
+        <p
+          className="text text_type_digits-default pt-10"
+          style={{ textAlign: 'center' }}
+        >
+          #{String(orderInfo.number).padStart(6, '0')}
+        </p>
+      )}
+      <OrderInfoUI orderInfo={orderInfo} />
+    </>
+  );
 };

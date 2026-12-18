@@ -50,6 +50,7 @@ export const BurgerConstructor = (): React.JSX.Element | null => {
     dispatch(createOrder(ingredientIds))
       .unwrap()
       .then(() => {
+        dispatch(clearConstructor());
         void dispatch(fetchFeeds());
         void dispatch(fetchUserOrders());
       })
@@ -58,7 +59,6 @@ export const BurgerConstructor = (): React.JSX.Element | null => {
 
   const closeOrderModal = (): void => {
     dispatch(clearOrderModalData());
-    dispatch(clearConstructor());
   };
 
   const price = useMemo(

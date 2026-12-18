@@ -14,33 +14,60 @@ import { deleteCookie, setCookie } from '@utils/cookie';
 import type { SerializedError } from '@reduxjs/toolkit';
 import type { TUser } from '@utils/types';
 
-export const checkUserAuth = createAsyncThunk('user/checkUserAuth', async () => {
-  const response = await getUserApi();
-  return response.user;
-});
+type TUserState = {
+  user: TUser | null;
+  isAuthChecked: boolean;
+  isLoading: boolean;
+  authRequestId: string | null;
+  error: SerializedError | null;
+};
 
-export const loginUser = createAsyncThunk('user/loginUser', async (data: TLoginData) => {
-  const response = await loginUserApi(data);
-  setCookie('accessToken', response.accessToken);
-  localStorage.setItem('refreshToken', response.refreshToken);
-  return response.user;
-});
+type TThunkConfig = {
+  state: { user: TUserState };
+};
 
-export const registerUser = createAsyncThunk(
-  'user/registerUser',
-  async (data: TRegisterData) => {
-    const response = await registerUserApi(data);
-    setCookie('accessToken', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
+export const checkUserAuth = createAsyncThunk<TUser, void, TThunkConfig>(
+  'user/checkUserAuth',
+  async () => {
+    const response = await getUserApi();
     return response.user;
   }
 );
 
-export const updateUser = createAsyncThunk(
+export const loginUser = createAsyncThunk<TUser, TLoginData, TThunkConfig>(
+  'user/loginUser',
+  async (data) => {
+    const response = await loginUserApi(data);
+    setCookie('accessToken', response.accessToken);
+    localStorage.setItem('refreshToken', response.refreshToken);
+    return response.user;
+  },
+  {
+    condition: (_, { getState }) => !getState().user.isLoading,
+  }
+);
+
+export const registerUser = createAsyncThunk<TUser, TRegisterData, TThunkConfig>(
+  'user/registerUser',
+  async (data) => {
+    const response = await registerUserApi(data);
+    setCookie('accessToken', response.accessToken);
+    localStorage.setItem('refreshToken', response.refreshToken);
+    return response.user;
+  },
+  {
+    condition: (_, { getState }) => !getState().user.isLoading,
+  }
+);
+
+export const updateUser = createAsyncThunk<TUser, Partial<TRegisterData>, TThunkConfig>(
   'user/updateUser',
-  async (data: Partial<TRegisterData>) => {
+  async (data) => {
     const response = await updateUserApi(data);
     return response.user;
+  },
+  {
+    condition: (_, { getState }) => Boolean(getState().user.user),
   }
 );
 
@@ -50,17 +77,11 @@ export const logoutUser = createAsyncThunk('user/logoutUser', async () => {
   localStorage.removeItem('refreshToken');
 });
 
-type TUserState = {
-  user: TUser | null;
-  isAuthChecked: boolean;
-  isLoading: boolean;
-  error: SerializedError | null;
-};
-
 const initialState: TUserState = {
   user: null,
   isAuthChecked: false,
   isLoading: false,
+  authRequestId: null,
   error: null,
 };
 
@@ -80,64 +101,102 @@ export const userSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(checkUserAuth.pending, (state) => {
+      .addCase(checkUserAuth.pending, (state, action) => {
         state.isLoading = true;
+        state.authRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(checkUserAuth.fulfilled, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = action.payload;
         state.isAuthChecked = true;
       })
-      .addCase(checkUserAuth.rejected, (state) => {
+      .addCase(checkUserAuth.rejected, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = null;
         state.isAuthChecked = true;
       })
-      .addCase(loginUser.pending, (state) => {
+      .addCase(loginUser.pending, (state, action) => {
         state.isLoading = true;
+        state.authRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(loginUser.fulfilled, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = action.payload;
         state.isAuthChecked = true;
       })
       .addCase(loginUser.rejected, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.error = action.error;
       })
-      .addCase(registerUser.pending, (state) => {
+      .addCase(registerUser.pending, (state, action) => {
         state.isLoading = true;
+        state.authRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(registerUser.fulfilled, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = action.payload;
         state.isAuthChecked = true;
       })
       .addCase(registerUser.rejected, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.error = action.error;
       })
-      .addCase(updateUser.pending, (state) => {
+      .addCase(updateUser.pending, (state, action) => {
         state.isLoading = true;
+        state.authRequestId = action.meta.requestId;
         state.error = null;
       })
       .addCase(updateUser.fulfilled, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = action.payload;
       })
       .addCase(updateUser.rejected, (state, action) => {
+        if (state.authRequestId !== action.meta.requestId) {
+          return;
+        }
         state.isLoading = false;
+        state.authRequestId = null;
         state.error = action.error;
       })
       .addCase(logoutUser.pending, (state) => {
         state.isLoading = true;
+        state.authRequestId = null;
         state.error = null;
       })
       .addCase(logoutUser.fulfilled, (state) => {
         state.isLoading = false;
+        state.authRequestId = null;
         state.user = null;
       })
       .addCase(logoutUser.rejected, (state, action) => {
