@@ -1,13 +1,10 @@
 import {
-  clearConstructor,
   selectConstructorBun,
   selectConstructorIngredients,
 } from '@/services/slices/constructorSlice';
-import { fetchFeeds } from '@/services/slices/feedSlice';
 import {
   clearOrderModalData,
   createOrder,
-  fetchUserOrders,
   selectOrderModalData,
   selectOrderRequest,
 } from '@/services/slices/orderSlice';
@@ -47,14 +44,7 @@ export const BurgerConstructor = (): React.JSX.Element | null => {
       constructorItems.bun._id,
     ];
 
-    dispatch(createOrder(ingredientIds))
-      .unwrap()
-      .then(() => {
-        dispatch(clearConstructor());
-        void dispatch(fetchFeeds());
-        void dispatch(fetchUserOrders());
-      })
-      .catch(() => undefined);
+    void dispatch(createOrder(ingredientIds));
   };
 
   const closeOrderModal = (): void => {

@@ -12,13 +12,22 @@ export const ProfileOrders = (): React.JSX.Element => {
   useEffect(() => {
     if (!user) return;
 
-    void dispatch(fetchUserOrders());
-    const intervalId = setInterval(() => {
-      void dispatch(fetchUserOrders());
-    }, 5000);
+    const historyRefreshDelayMs = 5_000;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshOrders = async (): Promise<void> => {
+      await dispatch(fetchUserOrders());
+      if (!stopped) {
+        timer = setTimeout(() => void refreshOrders(), historyRefreshDelayMs);
+      }
+    };
+
+    void refreshOrders();
 
     return (): void => {
-      clearInterval(intervalId);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, [dispatch, user]);
 

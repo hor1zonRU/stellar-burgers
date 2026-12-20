@@ -2,18 +2,39 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 import { getOrderByNumberApi, getOrdersApi, orderBurgerApi } from '@utils/burger-api';
 
+import { clearConstructor } from './constructorSlice';
+import { fetchFeeds } from './feedSlice';
 import { logoutUser } from './userSlice';
 
 import type { SerializedError } from '@reduxjs/toolkit';
 import type { TOrder } from '@utils/types';
 
-export const createOrder = createAsyncThunk(
-  'orders/createOrder',
-  async (ingredients: string[]) => {
-    const response = await orderBurgerApi(ingredients);
-    return response.order;
+type TOrderState = {
+  orders: TOrder[];
+  userOrdersRequestId: string | null;
+  currentOrder: TOrder | null;
+  currentOrderRequestId: string | null;
+  currentOrderError: SerializedError | null;
+  orderModalData: TOrder | null;
+  orderRequest: boolean;
+  isLoading: boolean;
+  error: SerializedError | null;
+  createRequestId: string | null;
+};
+
+export const createOrder = createAsyncThunk<
+  TOrder,
+  string[],
+  { state: { orders: TOrderState } }
+>('orders/createOrder', async (ingredients, { dispatch, getState, requestId }) => {
+  const response = await orderBurgerApi(ingredients);
+  if (getState().orders.createRequestId === requestId) {
+    dispatch(clearConstructor());
+    void dispatch(fetchFeeds());
+    void dispatch(fetchUserOrders());
   }
-);
+  return response.order;
+});
 
 export const fetchUserOrders = createAsyncThunk('orders/fetchUserOrders', async () => {
   const response = await getOrdersApi();
@@ -28,26 +49,17 @@ export const fetchOrderByNumber = createAsyncThunk(
   }
 );
 
-type TOrderState = {
-  orders: TOrder[];
-  userOrdersRequestId: string | null;
-  currentOrder: TOrder | null;
-  currentOrderRequestId: string | null;
-  orderModalData: TOrder | null;
-  orderRequest: boolean;
-  isLoading: boolean;
-  error: SerializedError | null;
-};
-
 const initialState: TOrderState = {
   orders: [],
   userOrdersRequestId: null,
   currentOrder: null,
   currentOrderRequestId: null,
+  currentOrderError: null,
   orderModalData: null,
   orderRequest: false,
   isLoading: false,
   error: null,
+  createRequestId: null,
 };
 
 export const orderSlice = createSlice({
@@ -63,20 +75,25 @@ export const orderSlice = createSlice({
     selectCurrentOrder: (state) => state.currentOrder,
     selectOrderModalData: (state) => state.orderModalData,
     selectOrderRequest: (state) => state.orderRequest,
-    selectOrdersLoading: (state) => state.isLoading,
-    selectOrdersError: (state) => state.error,
+    selectOrdersLoading: (state) => state.currentOrderRequestId !== null,
+    selectOrdersError: (state) => state.currentOrderError,
   },
   extraReducers: (builder) => {
     builder
-      .addCase(createOrder.pending, (state) => {
+      .addCase(createOrder.pending, (state, action) => {
+        state.createRequestId = action.meta.requestId;
         state.orderRequest = true;
         state.error = null;
       })
       .addCase(createOrder.fulfilled, (state, action) => {
+        if (state.createRequestId !== action.meta.requestId) return;
+        state.createRequestId = null;
         state.orderRequest = false;
         state.orderModalData = action.payload;
       })
       .addCase(createOrder.rejected, (state, action) => {
+        if (state.createRequestId !== action.meta.requestId) return;
+        state.createRequestId = null;
         state.orderRequest = false;
         state.error = action.error;
       })
@@ -102,16 +119,14 @@ export const orderSlice = createSlice({
         state.error = action.error;
       })
       .addCase(fetchOrderByNumber.pending, (state, action) => {
-        state.isLoading = true;
         state.currentOrder = null;
         state.currentOrderRequestId = action.meta.requestId;
-        state.error = null;
+        state.currentOrderError = null;
       })
       .addCase(fetchOrderByNumber.fulfilled, (state, action) => {
         if (state.currentOrderRequestId !== action.meta.requestId) {
           return;
         }
-        state.isLoading = false;
         state.currentOrder = action.payload;
         state.currentOrderRequestId = null;
       })
@@ -119,16 +134,17 @@ export const orderSlice = createSlice({
         if (state.currentOrderRequestId !== action.meta.requestId) {
           return;
         }
-        state.isLoading = false;
         state.currentOrderRequestId = null;
-        state.error = action.error;
+        state.currentOrderError = action.error;
       })
       .addCase(logoutUser.fulfilled, (state) => {
         state.orders = [];
         state.userOrdersRequestId = null;
         state.currentOrder = null;
         state.currentOrderRequestId = null;
+        state.currentOrderError = null;
         state.orderModalData = null;
+        state.createRequestId = null;
         state.orderRequest = false;
         state.isLoading = false;
         state.error = null;
